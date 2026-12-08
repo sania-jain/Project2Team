@@ -7,6 +7,12 @@ import type {
 import type { Dependencies, EvidenceCourse, RankedCourse } from "./contracts";
 import { requestedSubjects } from "./intent";
 import { parseTime } from "./providers/vt";
+import {
+  asksAboutEvidence,
+  evidenceScore,
+  redditLean,
+  summarizeReviews,
+} from "./evidence";
 export function subjectsFor(request: RecommendationRequest): string[] {
   const prompt = request.prompt.toUpperCase();
   const explicit = requestedSubjects(prompt);
@@ -164,6 +170,21 @@ export function validateRanking(
   }
   return result;
 }
+// Plain-language summary of the student-opinion evidence attached to a course.
+export function studentEvidence(c: EvidenceCourse): string {
+  const parts: string[] = [];
+  if (c.rating !== null)
+    parts.push(
+      `${c.professor} is rated ${c.rating}/5 in the imported Rate My Professors records.`,
+    );
+  if (c.difficultySource)
+    parts.push(
+      `Students describe this course as ${c.difficulty.toLowerCase()} in ${c.difficultySource === "reddit" ? "r/VirginiaTech posts" : "imported Rate My Professors records"}.`,
+    );
+  return parts.length
+    ? `${parts.join(" ")} These are student opinions, not official course facts.`
+    : "Difficulty, workload, and professor quality are unverified.";
+}
 export async function recommend(
   request: RecommendationRequest,
   deps: Dependencies,
@@ -189,11 +210,7 @@ export async function recommend(
       plan?.rules.filter((r) =>
         r.alternatives.some((a) => a.some((x) => x.courseId === c.id)),
       ) ?? [];
-    const review = reviews.items.find(
-      (r) =>
-        r.courseId === c.id &&
-        r.professor.trim().toLowerCase() === c.professor.trim().toLowerCase(),
-    );
+    const review = summarizeReviews(reviews.items, c.id, c.professor);
     return {
       ...c,
       degreeRequirements: degreeRules.map((r) => r.label),
@@ -212,11 +229,15 @@ export async function recommend(
         })),
         ...(info ? [info.citation] : []),
         ...(description?.citations ?? []),
-        ...(review ? [review.citation] : []),
+        ...(review?.citations ?? []),
       ],
       rating: review?.rating ?? null,
       difficulty: review?.difficulty ?? "Unknown",
       workload: review?.workload ?? "Not enough evidence",
+      difficultySource:
+        review && review.difficulty !== "Unknown"
+          ? ("ratemyprofessors" as const)
+          : undefined,
     };
   });
   const candidates = all.filter((c) => eligible(c, request));
@@ -249,24 +270,30 @@ export async function recommend(
           ? 1
           : 0),
       0,
-    ) +
-    (c.rating ?? 0) / 10;
-  candidates.sort(
-    (a, b) =>
-      score(b) - score(a) ||
-      a.id.localeCompare(b.id) ||
-      String(a.sectionId).localeCompare(String(b.sectionId)),
-  );
+    ) + evidenceScore(c, request.prompt);
+  const byScore = (a: EvidenceCourse, b: EvidenceCourse) =>
+    score(b) - score(a) ||
+    a.id.localeCompare(b.id) ||
+    String(a.sectionId).localeCompare(String(b.sectionId));
+  candidates.sort(byScore);
   const unique: EvidenceCourse[] = [];
   for (const c of candidates) {
     if (!unique.some((x) => x.id === c.id)) unique.push(c);
     if (unique.length === 12) break;
   }
   const discussion = await deps.reddit(unique.slice(0, 3).map((c) => c.id));
-  for (const c of unique)
-    c.citations.push(
-      ...discussion.items.filter((s) => s.courseIds.includes(c.id)),
-    );
+  for (const c of unique) {
+    const posts = discussion.items.filter((s) => s.courseIds.includes(c.id));
+    c.citations.push(...posts);
+    // Reddit fills in difficulty only where the review import has none.
+    const lean = c.difficulty === "Unknown" ? redditLean(posts) : null;
+    if (lean) {
+      c.difficulty = lean;
+      c.difficultySource = "reddit";
+    }
+  }
+  // Re-rank now that Reddit evidence is attached.
+  unique.sort(byScore);
   const statuses = [tt.status, cat.status, reviews.status, discussion.status];
   const warnings = [
     "Each option fits independently; these are alternatives, not a guaranteed combined schedule.",
@@ -277,8 +304,8 @@ export async function recommend(
       `Degree context: ${request.filters.program}, ${request.filters.catalogYear ?? "catalog year not selected"}. ${plan ? "Matching courses have citations to reviewed requirement rules. Coverage is partial; use the degree checker for grades and alternatives." : "No reviewed requirement set matches this program/year; these are timetable matches only."}`,
     );
   if (
-    /easy|workload|difficulty|professor|rated/i.test(request.prompt) &&
-    !unique.some((c) => c.rating !== null)
+    asksAboutEvidence(request.prompt) &&
+    !unique.some((c) => c.rating !== null || c.difficulty !== "Unknown")
   )
     warnings.push(
       "There is not enough matching review evidence to verify difficulty, workload, or professor quality.",
@@ -286,8 +313,12 @@ export async function recommend(
   let mode: RecommendationResponse["mode"] = "retrieval";
   let selected = unique.slice(0, 3).map((c) => ({
     ...c,
-    tags: ["VT timetable", "No time overlap"],
-    reason: `${c.degreeRequirements?.length ? `Listed in your ${plan!.catalogYear} rules for ${c.degreeRequirements.join(", ")}. This does not confirm prerequisites or completion. ` : ""}${c.id} has a ${c.credits}-credit ${request.filters.semester} section with no overlap with your supplied commitments. ${c.rating !== null ? "Imported professor review evidence is available." : "Difficulty, workload, and professor quality are unverified."}`,
+    tags: [
+      "VT timetable",
+      "No time overlap",
+      ...(c.rating !== null || c.difficultySource ? ["Student opinions"] : []),
+    ],
+    reason: `${c.degreeRequirements?.length ? `Listed in your ${plan!.catalogYear} rules for ${c.degreeRequirements.join(", ")}. This does not confirm prerequisites or completion. ` : ""}${c.id} has a ${c.credits}-credit ${request.filters.semester} section with no overlap with your supplied commitments. ${studentEvidence(c)}`,
   }));
   if (deps.rank && unique.length) {
     try {
