@@ -1,6 +1,23 @@
-import { Plus } from "lucide-react";
+import { Download, Plus, Printer } from "lucide-react";
 import type { ScheduleEvent } from "../types";
 import { formatTime } from "../services/scheduler";
+import { csvFileName, scheduleCsv } from "../services/scheduleExport";
+import { ScheduleTotals } from "./ScheduleTotals";
+// Saves the schedule as a CSV file, which Excel and Google Sheets open
+// directly. The leading BOM makes Excel read the file as UTF-8.
+function downloadCsv(events: ScheduleEvent[], semester: string) {
+  const blob = new Blob(["﻿" + scheduleCsv(events)], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = csvFileName(semester);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 // One sample week, Monday (1) through Friday (5); events repeat by weekday.
 const WEEKDAYS = [
   { day: 1, label: "Mon" },
@@ -55,6 +72,23 @@ export function ScheduleCalendar({
           </p>
         </div>
         <div className="calendar-controls">
+          <button
+            className="secondary"
+            onClick={() => downloadCsv(events, semester)}
+            disabled={!events.length}
+            title="Download a spreadsheet (CSV) that opens in Excel"
+          >
+            <Download size={16} />
+            Export to Excel
+          </button>
+          <button
+            className="secondary"
+            onClick={() => window.print()}
+            title="Print, or choose “Save as PDF” in the print dialog"
+          >
+            <Printer size={16} />
+            Print / PDF
+          </button>
           <button className="primary add-event-button" onClick={onAdd}>
             <Plus size={19} />
             Add Event
@@ -105,6 +139,7 @@ export function ScheduleCalendar({
           </div>
         </div>
       </div>
+      <ScheduleTotals events={events} />
     </section>
   );
 }
