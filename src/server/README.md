@@ -68,7 +68,7 @@ The import is a JSON array. Each item must contain:
 | Field         | Type / meaning                                                      |
 | ------------- | ------------------------------------------------------------------- |
 | `courseId`    | Exact course ID, e.g. `CS 3724`                                     |
-| `professor`   | Exact timetable instructor name; unmatched records are not attached |
+| `professor`   | Instructor name; matched by last name and first name or initial     |
 | `rating`      | Number from 0 to 5, or `null`                                       |
 | `difficulty`  | `Easy`, `Moderate`, `Hard`, or `Unknown`                            |
 | `workload`    | Evidence-backed workload summary, or `Unknown`                      |
@@ -76,7 +76,16 @@ The import is a JSON array. Each item must contain:
 | `excerpt`     | Supporting permitted text, maximum 1,000 characters                 |
 | `retrievedAt` | ISO timestamp for the actual retrieval                              |
 
-Records must match both course and professor, use a real professor URL, and be no more than 180 days old. Do not fill the import with invented reviews. Exact-name matching is deliberately conservative; many timetable sections list instructor `N/A`, in which case professor reviews cannot be safely joined. No record means null rating, unknown difficulty, and no unsupported “easy” claim.
+Records must use a real professor URL and be no more than 180 days old. Do not fill the import with invented reviews.
+
+How records are joined to timetable sections (`server/evidence.ts`):
+
+- **Professor match.** The timetable lists instructors by initials (`JA Smith`) while reviews use full names (`Jane Smith` or `Smith, Jane`), so names match on last name plus first name or first initial. All matching records are combined: the rating is their average and the difficulty is the majority vote (a tie reads as `Moderate`).
+- **Course-only match.** When a section's instructor is `N/A` or has no records, reviews of the same course under other professors still supply the course **difficulty**, but never a **rating**, because a rating describes one instructor.
+- **Reddit.** When the import has no difficulty for a course, r/VirginiaTech posts can supply one: each post votes easy or hard by its wording, and a label needs at least two posts and a strict majority. Review difficulty is never overridden by Reddit.
+- **Ranking.** When the request asks about difficulty or professors ("easy", "light workload", "well rated professor"), this evidence is added to the ranking score and passed to the LLM with its source. Otherwise the rating is only a tie-breaker.
+
+No evidence means null rating, unknown difficulty, and no unsupported "easy" claim.
 
 - https://www.ratemyprofessors.com/terms-of-use
 

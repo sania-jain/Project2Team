@@ -91,6 +91,8 @@ export interface EvidenceCourse extends Course {
   semester?: string;
   scheduleVerified: boolean;
   restrictions?: string;
+  // Which student-opinion source the difficulty value came from, if any.
+  difficultySource?: "ratemyprofessors" | "reddit";
 }
 export interface ReviewRecord {
   courseId: string;

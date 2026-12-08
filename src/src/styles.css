@@ -540,24 +540,110 @@ small {
   gap: 10px;
   align-items: center;
 }
-.date-arrows {
-  display: flex;
-  gap: 3px;
-}
-.date-arrows .icon-button {
-  padding: 6px;
-  width: 27px;
-}
-.view-switcher {
-  display: flex;
-  gap: 4px;
-}
-.view-switcher button {
-  min-width: 46px;
-  padding: 7px 11px;
-}
 .add-event-button {
   margin-left: 3px;
+}
+.calendar-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.schedule-totals {
+  --bar-class: #800039;
+  --bar-personal: #3b6fb6;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+[data-theme="dark"] .schedule-totals {
+  --bar-class: #ef9bbd;
+  --bar-personal: #8fb4e8;
+}
+.totals-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.totals-head h3 {
+  font-size: 15px;
+}
+.totals-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.totals-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.totals-legend .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.schedule-totals .class {
+  background: var(--bar-class);
+}
+.schedule-totals .personal {
+  background: var(--bar-personal);
+}
+.totals-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+.totals-summary > div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.totals-summary dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.totals-summary dd {
+  font-size: 15px;
+  font-weight: 650;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.totals-chart {
+  display: grid;
+  gap: 7px;
+}
+.totals-chart li {
+  display: grid;
+  grid-template-columns: 34px 1fr 62px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.totals-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--grid);
+}
+.totals-bar span {
+  height: 100%;
+}
+.totals-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .calendar-scroll {
   overflow-x: auto;
@@ -897,65 +983,6 @@ small {
 .drawer-backdrop {
   display: none;
 }
-.month-label {
-  text-align: center;
-  margin-bottom: 14px;
-  color: var(--accent);
-  font-weight: 600;
-}
-.month-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
-.month-weekday {
-  padding: 10px;
-  text-align: center;
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-}
-.month-cell {
-  min-height: 92px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding: 4px;
-}
-.month-cell.other-month {
-  opacity: 0.35;
-}
-.month-date {
-  padding: 3px 6px;
-  border: 0;
-  background: none;
-  border-radius: 5px;
-  font-size: 11px;
-}
-.calendar-event.compact {
-  position: static;
-  font-size: 9px;
-  padding: 3px 4px;
-  min-height: 0;
-  margin-top: 3px;
-  display: block;
-  width: 100%;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.calendar-event.compact strong {
-  font-size: 9px;
-}
-.day-view {
-  min-width: 280px;
-}
-.day-view .calendar-event {
-  right: 12px;
-  left: 12px;
-  padding: 4px 12px;
-}
-.day-view .calendar-event strong {
-  font-size: 12px;
-}
 .explore,
 .comparison-page {
   padding: 25px;
@@ -1051,6 +1078,7 @@ small {
   font-weight: 550;
 }
 .event-form input,
+.event-form select,
 .event-form textarea {
   width: 100%;
   padding: 10px 12px;
@@ -1062,6 +1090,7 @@ small {
   outline: none;
 }
 .event-form input:focus,
+.event-form select:focus,
 .event-form textarea:focus {
   border-color: #b46f8e;
   box-shadow: 0 0 0 3px #8000390c;
@@ -1205,6 +1234,9 @@ small {
 [data-theme="dark"] .form-error {
   background: #4a2631;
   color: #ffb8c8;
+}
+.remove-confirm {
+  margin: 18px 0 0;
 }
 @media (min-width: 1600px) {
   :root {
@@ -1721,10 +1753,6 @@ small {
   .add-event-button {
     padding: 7px 9px;
   }
-  .view-switcher button {
-    min-width: 40px;
-    padding: 7px 9px;
-  }
   .ai-query {
     padding: 14px 12px;
   }
@@ -1776,19 +1804,6 @@ small {
   .query-input input {
     font-size: 11px;
   }
-  .month-cell {
-    min-height: 75px;
-    padding: 2px;
-  }
-  .month-weekday {
-    padding: 8px 2px;
-  }
-  .month-date {
-    font-size: 10px;
-  }
-  .calendar-event.compact strong {
-    font-size: 8px;
-  }
   .modal-content {
     padding: 21px;
   }
@@ -1811,10 +1826,10 @@ small {
   }
 }
 /* Keep short class blocks readable at every calendar width. */
-.calendar-event:not(.compact) {
+.calendar-event {
   min-height: 45px;
 }
-.calendar-event:not(.compact) span {
+.calendar-event span {
   white-space: nowrap;
 }
 /* Source-backed conversation stays separate from the illustrative calendar. */
@@ -1926,3 +1941,38 @@ small {
 .degree-checker ul { padding-left: 18px; }
 .degree-checker li { margin: 10px 0; }
 .degree-checker button { padding: 8px; border-radius: 6px; border: 1px solid #aaa; }
+
+/* Print / Save as PDF: only the schedule and its weekly totals. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .schedule,
+  .schedule * {
+    visibility: visible;
+  }
+  .schedule {
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .calendar-controls,
+  .toast {
+    display: none;
+  }
+  .calendar-scroll {
+    overflow: visible;
+  }
+  .calendar-event,
+  .totals-bar span,
+  .totals-legend .swatch {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .schedule-totals {
+    break-inside: avoid;
+  }
+}
